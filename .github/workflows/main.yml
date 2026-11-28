@@ -1,4 +1,5 @@
-name: Football Stars 3D APK
+- name: Build Android APK
+  run: godot --headless --path FootballStars3D --export-debug "Android" FootballStars3D.apkname: Football Stars 3D APK
 
 on:
   workflow_dispatch:
