@@ -1,7 +1,7 @@
 extends Node3D
 
 # Football Stars 3D — playable prototype.
-# All pitch/player geometry is procedural so the project runs without external assets.
+# All pitch/player  is procedural so the project runs without external assets.
 
 const FIELD_W := 58.0
 const FIELD_L := 94.0
