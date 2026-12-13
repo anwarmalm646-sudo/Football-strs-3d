@@ -1,4 +1,5 @@
- name: Build Android APK
+
+name: Football Pro 2027 - Android APK
 
 on:
   workflow_dispatch:
@@ -6,53 +7,131 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    name: Build Android APK
+    name: Build Football Pro 2027 APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
 
-      - name: Install Godot
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install \
+            "platform-tools" \
+            "build-tools;33.0.2" \
+            "platforms;android-33" \
+            "cmdline-tools;latest" \
+            "cmake;3.10.2.4988404" \
+            "ndk;23.2.8568313"
+
+      - name: Setup Godot 4.2.2
         uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.2.2
           use-dotnet: false
+          include-templates: true
 
-      - name: Find project
+      - name: Prepare project
+        shell: bash
         run: |
-          mkdir -p extracted
-          for f in *.zip; do
-            if [ -f "$f" ]; then
-              unzip -o "$f" -d extracted
-            fi
-          done
-          find . -name project.godot
+          set -e
 
-      - name: Check project
+          test -f Main.tscn
+          test -f main.gd
+
+          cat > project.godot <<'EOF'
+          config_version=5
+
+          [application]
+          config/name="Football Pro 2027"
+          run/main_scene="res://Main.tscn"
+          config/features=PackedStringArray("4.2", "GL Compatibility")
+          config/description="Football Pro 2027 Android Football Game"
+
+          [display]
+          window/size/viewport_width=1280
+          window/size/viewport_height=720
+          window/stretch/mode="canvas_items"
+
+          [rendering]
+          renderer/rendering_method="gl_compatibility"
+          renderer/rendering_method.mobile="gl_compatibility"
+          EOF
+
+          if [ -f main.gd ] && [ ! -f scripts/main.gd ]; then
+            sed -i 's#res://scripts/main.gd#res://main.gd#g' Main.tscn
+          fi
+
+          cat > export_presets.cfg <<'EOF'
+          [preset.0]
+
+          name="Android"
+          platform="Android"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path=""
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+          script_export_mode=2
+
+          [preset.0.options]
+
+          custom_template/debug=""
+          custom_template/release=""
+          gradle_build/use_gradle_build=false
+          gradle_build/export_format=0
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=false
+          version/code=1
+          version/name="1.0"
+          package/unique_name="com.anwarmalm646.footballpro2027"
+          package/name="Football Pro 2027"
+          package/signed=true
+          package/app_category=2
+          EOF
+
+      - name: Import Godot project
         run: |
-          PROJECT=$(find extracted -name project.godot -print -quit)
-          test -n "$PROJECT"
-          echo "PROJECT_DIR=$(dirname "$PROJECT")" >> $GITHUB_ENV
+          godot --headless --editor --path . --import
 
-      - name: Import project
-        run: |
-          godot --headless --editor \
-            --path "$PROJECT_DIR" --import
-
-      - name: Export APK
+      - name: Export Android APK
         run: |
           godot --headless \
-            --path "$PROJECT_DIR" \
+            --path . \
             --export-debug "Android" \
-            Football-Stars-3D.apk
+            "$GITHUB_WORKSPACE/Football-Pro-2027.apk"
+
+      - name: Verify APK
+        run: |
+          test -s Football-Pro-2027.apk
+          ls -lh Football-Pro-2027.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Football-Stars-3D-APK
-          path: Football-Stars-3D.apk
+          name: Football-Pro-2027-APK
+          path: Football-Pro-2027.apk
           if-no-files-found: error
-          
