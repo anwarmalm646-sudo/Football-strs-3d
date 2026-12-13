@@ -25,12 +25,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
+
       - name: Install Android packages
         run: |
           yes | sdkmanager --licenses >/dev/null || true
@@ -82,7 +82,6 @@ jobs:
 
           cat > export_presets.cfg <<'EOF'
           [preset.0]
-
           name="Android"
           platform="Android"
           runnable=true
@@ -99,7 +98,6 @@ jobs:
           script_export_mode=2
 
           [preset.0.options]
-
           custom_template/debug=""
           custom_template/release=""
           gradle_build/use_gradle_build=false
@@ -119,6 +117,7 @@ jobs:
       - name: Import Godot project
         run: |
           godot --headless --editor --path . --import
+
       - name: Create Debug Keystore
         run: |
           keytool -genkeypair \
@@ -131,6 +130,7 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US" \
             -storetype PKCS12
+
       - name: Export Android APK
         run: |
           godot --headless \
@@ -141,10 +141,11 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+
       - name: Verify APK
         run: |
-          test -s Football-Pro-2027.apk
-          ls -lh Football-Pro-2027.apk
+          test -s "$GITHUB_WORKSPACE/Football-Pro-2027.apk"
+          ls -lh "$GITHUB_WORKSPACE/Football-Pro-2027.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
