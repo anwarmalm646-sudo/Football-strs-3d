@@ -137,7 +137,10 @@ jobs:
             --path . \
             --export-debug "Android" \
             "$GITHUB_WORKSPACE/Football-Pro-2027.apk"
-
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
       - name: Verify APK
         run: |
           test -s Football-Pro-2027.apk
