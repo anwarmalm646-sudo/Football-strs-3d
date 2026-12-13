@@ -119,7 +119,18 @@ jobs:
       - name: Import Godot project
         run: |
           godot --headless --editor --path . --import
-
+      - name: Create Debug Keystore
+        run: |
+          keytool -genkeypair \
+            -keystore "$GITHUB_WORKSPACE/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -storetype PKCS12
       - name: Export Android APK
         run: |
           godot --headless \
