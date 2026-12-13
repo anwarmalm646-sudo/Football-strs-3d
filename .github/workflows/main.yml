@@ -1,5 +1,4 @@
-- name: Build Android APK
-  " FootballStars3D.apkname: Football Stars 3D APK
+ name: Build Android APK
 
 on:
   workflow_dispatch:
