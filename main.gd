@@ -169,10 +169,10 @@ func _create_player(team: int, shirt: Color, number: int, pos: Vector3, keeper :
         if model_resource is PackedScene:
             model_instance = (model_resource as PackedScene).instantiate() as Node3D
         if model_instance != null:
-            model_instance.name = "GLB_Character"
+             = "GLB_Character"
             model_instance.scale = Vector3.ONE * 0.92
         root.add_child(model_instance
- var is_visible = true if has_item else false
+ var is_visible = trumodel_instance.namee if has_item else false
         var body := MeshInstance3D.new()
         var capsule := CapsuleMesh.new()
         capsule.radius = 0.48 if not keeper else 0.52
