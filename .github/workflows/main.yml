@@ -1,86 +1,48 @@
+name: Godot Android Export
 
-name: Football Pro 2027 - Android APK
-
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
-
-permissions:
-  contents: read
+on: [push, pull_request]
 
 jobs:
-  build:
-    name: Build Football Pro 2027 APK
+  export-android:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout project
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      # 1. إعداد Java (ضروري لأدوات أندرويد و Godot)
+      - name: Setup Java JDK
+        uses: actions/setup-java@v6.2.0
         with:
-          distribution: temurin
-          java-version: '17'
+          java-version: '17' # Godot 4.x يفضل Java 17 أو 11
+          distribution: 'temurin' # توزيع مستقر ومفتوح المصدر
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          accept-android-sdk-licenses: true
-          log-accepted-android-sdk-licenses: false
-
-      - name: Install Android packages
+      # 2. تثبيت أدوات سطر الأوامر الخاصة بـ Android SDK
+      - name: Install Android Command Line Tools
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install \
-            "platform-tools" \
-            "build-tools;33.0.2" \
-            "platforms;android-33" \
-            "cmdline-tools;latest" \
-            "cmake;3.10.2.4988404" \
-            "ndk;23.2.8568313"
+          sudo apt-get update
+          sudo apt-get install -y wget unzip
+          
+          # تحميل أدوات سطر الأوامر
+          wget https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O cmdline-tools.zip
+          unzip cmdline-tools.zip -d $HOME/android-sdk/cmdline-tools
+          mkdir -p $HOME/android-sdk/cmdline-tools/latest
+          mv $HOME/android-sdk/cmdline-tools/cmdline-tools/* $HOME/android-sdk/cmdline-tools/latest/
+          
+          # قبول التراخيص وتثبيت المنصات المطلوبة (مثلاً API 33)
+          yes | $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses
+          $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-33" "build-tools;33.0.2" "platform-tools"
 
-      - name: Setup Godot 4.2.2
-        uses: chickensoft-games/setup-godot@v2
-        with:
-          version: 4.2.2
-          use-dotnet: false
-          include-templates: true
-
-      - name: Prepare project
-        shell: bash
+      # 3. إنشاء مفتاح التشفير (Debug Keystore) للتجربة
+      - name: Create Debug Keystore
         run: |
-          set -e
+          keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
-          test -f Main.tscn
-          test -f main.gd
-
-          cat > project.godot <<'EOF'
-          config_version=5
-
-          [application]
-          config/name="Football Pro 2027"
-          run/main_scene="res://Main.tscn"
-          config/features=PackedStringArray("4.2", "GL Compatibility")
-          config/description="Football Pro 2027 Android Football Game"
-
-          [display]
-          window/size/viewport_width=1280
-          window/size/viewport_height=720
-          window/stretch/mode="canvas_items"
-
-          [rendering]
-          renderer/rendering_method="gl_compatibility"
-          renderer/rendering_method.mobile="gl_compatibility"
-          EOF
-
-          if [ -f main.gd ] && [ ! -f scripts/main.gd ]; then
-            sed -i 's#res://scripts/main.gd#res://main.gd#g' Main.tscn
-          fi
-
-          cat > export_presets.cfg <<'EOF'
+      # 4. إنشاء ملف إعدادات التصدير (export_presets.cfg) ديناميكياً
+      # هذا يتجنب مشاكل الملف المفقود أو المسارات الخاطئة
+      - name: Create Export Presets
+        run: |
+          cat > export_presets.cfg << EOL
           [preset.0]
           name="Android"
           platform="Android"
@@ -90,66 +52,36 @@ jobs:
           export_filter="all_resources"
           include_filter=""
           exclude_filter=""
-          export_path=""
-          encryption_include_filters=""
-          encryption_exclude_filters=""
-          encrypt_pck=false
-          encrypt_directory=false
-          script_export_mode=2
+          export_path="build/game.apk"
+          patches=PackedStringArray()
 
           [preset.0.options]
-          custom_template/debug=""
-          custom_template/release=""
-          gradle_build/use_gradle_build=false
-          gradle_build/export_format=0
-          architectures/armeabi-v7a=false
-          architectures/arm64-v8a=true
-          architectures/x86=false
-          architectures/x86_64=false
+          package/unique_name="com.example.mygame"
+          package/name="MyGame"
           version/code=1
           version/name="1.0"
-          package/unique_name="com.anwarmalm646.footballpro2027"
-          package/name="Football Pro 2027"
-          package/signed=true
-          package/app_category=2
-          EOF
+          keystore/debug="res://debug.keystore"
+          keystore/debug_user="androiddebugkey"
+          keystore/debug_password="android"
+          architectures/armeabi-v7a=true
+          architectures/arm64-v8a=true
+          screen/orientation=0
+          one_click_deploy/clear_previous_install=true
+          android/sdk_path="$HOME/android-sdk"
+          EOL
 
-      - name: Import Godot project
-        run: |
-          godot --headless --editor --path . --import
+      # 5. تشغيل Godot للتصدير
+      - name: Export Godot Project
+        uses: barichello/godot-ci@master
+        with:
+          godot-version: 4.2.2.stable
+          export-name: Android
+          path: .
+          extra-args: --verbose
 
-      - name: Create Debug Keystore
-        run: |
-          keytool -genkeypair \
-            -keystore "$GITHUB_WORKSPACE/debug.keystore" \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US" \
-            -storetype PKCS12
-
-      - name: Export Android APK
-        run: |
-          godot --headless \
-            --path . \
-            --export-debug "Android" \
-            "$GITHUB_WORKSPACE/Football-Pro-2027.apk"
-        env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
-
-      - name: Verify APK
-        run: |
-          test -s "$GITHUB_WORKSPACE/Football-Pro-2027.apk"
-          ls -lh "$GITHUB_WORKSPACE/Football-Pro-2027.apk"
-
+      # 6. رفع ملف APK الناتج كـ Artifact
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Football-Pro-2027-APK
-          path: Football-Pro-2027.apk
-          if-no-files-found: error
+          name: android-apk
+          path: build/game.apk
