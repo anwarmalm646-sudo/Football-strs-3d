@@ -38,9 +38,45 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US" -noprompt
           cp "$HOME/.android/debug.keystore" debug.keystore
-          mkdir -p "$HOME/.config/godot"
+
+          ANDROID_SDK_PATH=""
+          for candidate in \
+            "${ANDROID_HOME:-}" \
+            "${ANDROID_SDK_ROOT:-}" \
+            "/opt/android-sdk" \
+            "/opt/android-sdk-linux" \
+            "/usr/lib/android-sdk"; do
+            if [ -n "$candidate" ] && [ -d "$candidate" ]; then
+              ANDROID_SDK_PATH="$candidate"
+              break
+            fi
+          done
+          if [ -z "$ANDROID_SDK_PATH" ]; then
+            SDK_MANAGER="$(command -v sdkmanager || true)"
+            if [ -n "$SDK_MANAGER" ]; then
+              SDK_MANAGER_DIR="$(dirname "$(dirname "$(readlink -f "$SDK_MANAGER")")")"
+              ANDROID_SDK_PATH="$SDK_MANAGER_DIR"
+            fi
+          fi
+          if [ -z "$ANDROID_SDK_PATH" ]; then
+            echo "Unable to locate Android SDK" >&2
+            exit 1
+          fi
+
           JAVA_SDK_PATH="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
-          ANDROID_SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          SDK_MANAGER="$ANDROID_SDK_PATH/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDK_MANAGER" ]; then
+            SDK_MANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -n "$SDK_MANAGER" ] && [ -x "$SDK_MANAGER" ]; then
+            yes | "$SDK_MANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDK_MANAGER" "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          else
+            echo "Unable to locate Android SDK manager" >&2
+            exit 1
+          fi
+
+          mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
           [resource]
