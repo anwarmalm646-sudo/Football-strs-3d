@@ -37,6 +37,19 @@ jobs:
             -keypass android \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US" -noprompt
+          cp "$HOME/.android/debug.keystore" debug.keystore
+          mkdir -p "$HOME/.config/godot"
+          JAVA_SDK_PATH="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
+          ANDROID_SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_password = "android"
+          export/android/java_sdk_path = "$JAVA_SDK_PATH"
+          export/android/android_sdk_path = "$ANDROID_SDK_PATH"
+          EOF
 
       - name: Validate project and export APK
         env:
