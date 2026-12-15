@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parent
 SCRIPT = ROOT / "scripts" / "main.gd"
 SCENE = ROOT / "scenes" / "Main.tscn"
 PROJECT = ROOT / "project.godot"
@@ -80,7 +80,7 @@ if "receiver.position + receiver_velocity * 0.22" in source:
 else:
     errors.append("receiver lead pass logic missing")
 
-if 'res://assets/player.glb' in source and "_find_animation_player" in source and "_play_model_animation" in source:
+if 'res://assets/goalkeeper.glb' in source and 'res://assets/player_home.glb' in source and 'res://assets/player_away.glb' in source and "_find_animation_player" in source and "_play_model_animation" in source:
     checks.append("optional GLB character loader and AnimationPlayer binding present")
 else:
     errors.append("GLB character animation binding missing")

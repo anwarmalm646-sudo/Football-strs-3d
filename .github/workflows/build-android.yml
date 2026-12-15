@@ -1,0 +1,59 @@
+name: Football Stars 3D Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.2.2
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.2.2 export templates
+        run: |
+          godot --version
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.2.2.stable"
+          curl -L --fail --retry 3 \
+            https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_export_templates.tpz \
+            -o /tmp/godot_templates.tpz
+          unzip -o /tmp/godot_templates.tpz -d /tmp/godot_templates
+          cp /tmp/godot_templates/templates/* "$HOME/.local/share/godot/export_templates/4.2.2.stable/"
+          test -s "$HOME/.local/share/godot/export_templates/4.2.2.stable/android_debug.apk"
+
+      - name: Configure Android debug signing
+        run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US" -noprompt
+
+      - name: Validate project and export APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /root/.android/debug.keystore
+        run: |
+          test -f project.godot
+          test -f scripts/main.gd
+          test -f scenes/Main.tscn
+          mkdir -p build
+          godot --headless --editor --path . --quit
+          godot --headless --path . --export-debug "Android" build/FootballStars3D-debug.apk
+          test -s build/FootballStars3D-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FootballStars3D-Android-APK
+          path: build/FootballStars3D-debug.apk
+          if-no-files-found: error
+          retention-days: 14
