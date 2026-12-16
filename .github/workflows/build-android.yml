@@ -100,6 +100,13 @@ jobs:
           godot --headless --editor --path . --quit
           godot --headless --verbose --path . --export-debug "Android" build/FootballStars3D-debug.apk
           test -s build/FootballStars3D-debug.apk
+          APKSIGNER="$(find /opt/android-sdk /usr/lib/android-sdk /opt/android-sdk-linux -path '*/build-tools/*/apksigner' -type f 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$APKSIGNER" ]; then
+            APKSIGNER="$(find "$ANDROID_SDK_ROOT" -path '*/build-tools/*/apksigner' -type f 2>/dev/null | sort -V | tail -1)"
+          fi
+          test -n "$APKSIGNER"
+          "$APKSIGNER" sign --ks debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android build/FootballStars3D-debug.apk
+          "$APKSIGNER" verify build/FootballStars3D-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
