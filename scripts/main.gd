@@ -74,9 +74,8 @@ func _ready() -> void:
 func _build_world() -> void:
     var env := WorldEnvironment.new()
     var environment := Environment.new()
-    environment.background_mode = Environment.BG_COLOR
-    environment.background_color = Color(0.38, 0.58, 0.78)
-    environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    environment.background_mode = Environment.BG_COLOR)
+    environment.background_color = Color(0.18, 0.38, 0.62).ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_color = Color(0.72, 0.78, 0.86)
     environment.ambient_light_energy = 0.8
     env.environment = environment
