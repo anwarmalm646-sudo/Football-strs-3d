@@ -98,7 +98,7 @@ jobs:
           test -f scenes/Main.tscn
           mkdir -p build
           godot --headless --editor --path . --quit
-          godot --headless --path . --export-debug "Android" build/FootballStars3D-debug.apk
+          godot --headless --verbose --path . --export-debug "Android" build/FootballStars3D-debug.apk
           test -s build/FootballStars3D-debug.apk
 
       - name: Upload APK artifact
