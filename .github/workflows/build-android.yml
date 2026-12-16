@@ -39,42 +39,38 @@ jobs:
             -dname "CN=Android Debug,O=Android,C=US" -noprompt
           cp "$HOME/.android/debug.keystore" debug.keystore
 
-          ANDROID_SDK_PATH=""
-          for candidate in \
-            "${ANDROID_HOME:-}" \
-            "${ANDROID_SDK_ROOT:-}" \
-            "/opt/android-sdk" \
-            "/opt/android-sdk-linux" \
-            "/usr/lib/android-sdk"; do
-            if [ -n "$candidate" ] && [ -d "$candidate" ]; then
-              ANDROID_SDK_PATH="$candidate"
-              break
-            fi
-          done
-          if [ -z "$ANDROID_SDK_PATH" ]; then
-            SDK_MANAGER="$(command -v sdkmanager || true)"
-            if [ -n "$SDK_MANAGER" ]; then
-              SDK_MANAGER_DIR="$(dirname "$(dirname "$(readlink -f "$SDK_MANAGER")")")"
-              ANDROID_SDK_PATH="$SDK_MANAGER_DIR"
-            fi
+          SDK_MANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDK_MANAGER" ]; then
+            echo "Unable to locate Android SDK manager" >&2
+            exit 1
           fi
-          if [ -z "$ANDROID_SDK_PATH" ]; then
+
+          SDK_MANAGER_REAL="$(readlink -f "$SDK_MANAGER")"
+          case "$SDK_MANAGER_REAL" in
+            */cmdline-tools/*/bin/sdkmanager)
+              ANDROID_SDK_PATH="${SDK_MANAGER_REAL%%/cmdline-tools/*}"
+              ;;
+            */tools/bin/sdkmanager)
+              ANDROID_SDK_PATH="${SDK_MANAGER_REAL%%/tools/*}"
+              ;;
+            *)
+              ANDROID_SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+              ;;
+          esac
+          if [ -z "$ANDROID_SDK_PATH" ] || [ ! -d "$ANDROID_SDK_PATH" ]; then
             echo "Unable to locate Android SDK" >&2
             exit 1
           fi
 
           JAVA_SDK_PATH="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
-          SDK_MANAGER="$ANDROID_SDK_PATH/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDK_MANAGER" ]; then
-            SDK_MANAGER="$(command -v sdkmanager || true)"
-          fi
-          if [ -n "$SDK_MANAGER" ] && [ -x "$SDK_MANAGER" ]; then
-            yes | "$SDK_MANAGER" --licenses >/dev/null 2>&1 || true
-            "$SDK_MANAGER" "platform-tools" "platforms;android-33" "build-tools;33.0.2"
-          else
-            echo "Unable to locate Android SDK manager" >&2
-            exit 1
-          fi
+          yes | "$SDK_MANAGER" --sdk_root="$ANDROID_SDK_PATH" --licenses >/dev/null 2>&1 || true
+          "$SDK_MANAGER" --sdk_root="$ANDROID_SDK_PATH" \
+            "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          test -d "$ANDROID_SDK_PATH/platforms/android-33"
+          test -x "$ANDROID_SDK_PATH/build-tools/33.0.2/apksigner"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_PATH" >> "$GITHUB_ENV"
+          echo "Android SDK: $ANDROID_SDK_PATH"
+          echo "Java SDK: $JAVA_SDK_PATH"
 
           mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
@@ -98,14 +94,10 @@ jobs:
           test -f scenes/Main.tscn
           mkdir -p build
           godot --headless --editor --path . --quit
-          godot --headless --verbose --path . --export-debug "Android" build/FootballStars3D-debug.apk
+          godot --headless --path . --export-debug "Android" build/FootballStars3D-debug.apk
           test -s build/FootballStars3D-debug.apk
-          APKSIGNER="$(find /opt/android-sdk /usr/lib/android-sdk /opt/android-sdk-linux -path '*/build-tools/*/apksigner' -type f 2>/dev/null | sort -V | tail -1)"
-          if [ -z "$APKSIGNER" ]; then
-            APKSIGNER="$(find "$ANDROID_SDK_ROOT" -path '*/build-tools/*/apksigner' -type f 2>/dev/null | sort -V | tail -1)"
-          fi
-          test -n "$APKSIGNER"
-          "$APKSIGNER" sign --ks debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android build/FootballStars3D-debug.apk
+          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/33.0.2/apksigner"
+          test -x "$APKSIGNER"
           "$APKSIGNER" verify build/FootballStars3D-debug.apk
 
       - name: Upload APK artifact
