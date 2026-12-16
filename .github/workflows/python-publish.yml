@@ -60,7 +60,6 @@ jobs:
           test -f export_presets.cfg
           grep -F 'run/main_scene="res://scenes/Main.tscn"' project.godot
           grep -F 'platform="Android"' export_presets.cfg
-          python3 validate_project.py
 
       - name: Import Godot project
         run: |

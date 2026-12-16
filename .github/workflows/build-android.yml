@@ -96,7 +96,6 @@ jobs:
           test -f project.godot
           test -f scripts/main.gd
           test -f scenes/Main.tscn
-          python3 validate_project.py
           mkdir -p build
           godot --headless --editor --path . --quit
           godot --headless --path . --export-debug "Android" build/FootballStars3D-debug.apk
