@@ -1,5 +1,5 @@
 
-name: Football Pro 2027 - Android APK
+name: Football Stars 3D - Android APK
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Football Pro 2027 APK
+    name: Build Football Stars 3D APK
     runs-on: ubuntu-latest
 
     steps:
@@ -54,75 +54,38 @@ jobs:
         run: |
           set -e
 
-          test -f Main.tscn
-          test -f main.gd
-
-          cat > project.godot <<'EOF'
-          config_version=5
-
-          [application]
-          config/name="Football Pro 2027"
-          run/main_scene="res://Main.tscn"
-          config/features=PackedStringArray("4.2", "GL Compatibility")
-          config/description="Football Pro 2027 Android Football Game"
-
-          [display]
-          window/size/viewport_width=1280
-          window/size/viewport_height=720
-          window/stretch/mode="canvas_items"
-
-          [rendering]
-          renderer/rendering_method="gl_compatibility"
-          renderer/rendering_method.mobile="gl_compatibility"
-          EOF
-
-          if [ -f main.gd ] && [ ! -f scripts/main.gd ]; then
-            sed -i 's#res://scripts/main.gd#res://main.gd#g' Main.tscn
-          fi
-
-          cat > export_presets.cfg <<'EOF'
-          [preset.0]
-          name="Android"
-          platform="Android"
-          runnable=true
-          dedicated_server=false
-          custom_features=""
-          export_filter="all_resources"
-          include_filter=""
-          exclude_filter=""
-          export_path=""
-          encryption_include_filters=""
-          encryption_exclude_filters=""
-          encrypt_pck=false
-          encrypt_directory=false
-          script_export_mode=2
-
-          [preset.0.options]
-          custom_template/debug=""
-          custom_template/release=""
-          gradle_build/use_gradle_build=false
-          gradle_build/export_format=0
-          architectures/armeabi-v7a=false
-          architectures/arm64-v8a=true
-          architectures/x86=false
-          architectures/x86_64=false
-          version/code=1
-          version/name="1.0"
-          package/unique_name="com.anwarmalm646.footballpro2027"
-          package/name="Football Pro 2027"
-          package/signed=true
-          package/app_category=2
-          EOF
+          test -f scenes/Main.tscn
+          test -f scripts/main.gd
+          test -f project.godot
+          test -f export_presets.cfg
+          grep -F 'run/main_scene="res://scenes/Main.tscn"' project.godot
+          grep -F 'platform="Android"' export_presets.cfg
+          python3 validate_project.py
 
       - name: Import Godot project
         run: |
-          godot --headless --editor --path . --import
+          godot --headless --editor --path . --quit
+
+      - name: Configure Godot Android SDK
+        run: |
+          JAVA_SDK_PATH="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/debug_keystore = "$GITHUB_WORKSPACE/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_password = "android"
+          export/android/java_sdk_path = "$JAVA_SDK_PATH"
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          EOF
 
       - name: Create Debug Keystore
         run: |
           keytool -genkeypair \
             -keystore "$GITHUB_WORKSPACE/debug.keystore" \
             -storepass android \
+            -noprompt \
             -alias androiddebugkey \
             -keypass android \
             -keyalg RSA \
@@ -136,7 +99,7 @@ jobs:
           godot --headless \
             --path . \
             --export-debug "Android" \
-            "$GITHUB_WORKSPACE/Football-Pro-2027.apk"
+            "$GITHUB_WORKSPACE/FootballStars3D-debug.apk"
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/debug.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
@@ -144,12 +107,13 @@ jobs:
 
       - name: Verify APK
         run: |
-          test -s "$GITHUB_WORKSPACE/Football-Pro-2027.apk"
-          ls -lh "$GITHUB_WORKSPACE/Football-Pro-2027.apk"
+          test -s "$GITHUB_WORKSPACE/FootballStars3D-debug.apk"
+          unzip -t "$GITHUB_WORKSPACE/FootballStars3D-debug.apk" >/dev/null
+          ls -lh "$GITHUB_WORKSPACE/FootballStars3D-debug.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Football-Pro-2027-APK
-          path: Football-Pro-2027.apk
+          name: FootballStars3D-Android-APK
+          path: FootballStars3D-debug.apk
           if-no-files-found: error
